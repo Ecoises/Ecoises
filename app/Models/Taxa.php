@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Biodiversity\SpeciesMerger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -86,6 +87,31 @@ class Taxa extends Model
     public function ecologyText(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(SpeciesEcologyText::class, 'taxon_id');
+    }
+
+    public function regions(): HasMany
+    {
+        return $this->hasMany(RegionSpecies::class, 'taxon_id');
+    }
+
+    /**
+     * Primero las especies de los departamentos prioritarios
+     * (config regions.priority); el resto conserva el orden que siga.
+     */
+    public function scopePriorityRegionsFirst(Builder $query): Builder
+    {
+        $codes = config('regions.priority', []);
+        if ($codes === []) {
+            return $query;
+        }
+
+        return $query->orderByDesc(
+            RegionSpecies::query()
+                ->selectRaw('1')
+                ->whereColumn('region_species.taxon_id', 'taxa.id')
+                ->whereIn('region_code', $codes)
+                ->limit(1)
+        );
     }
 
     public function identifications(): HasMany

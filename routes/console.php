@@ -42,6 +42,10 @@ Schedule::command('ecology:generate --limit=10')->everyTenMinutes()->withoutOver
 // Galerías de fotos de las especies que solo tienen la foto principal, por lotes.
 Schedule::command('species:fill-galleries --limit=20')->everyTenMinutes()->withoutOverlapping();
 
+// Foto y nombre común de las especies de los departamentos prioritarios que
+// llegaron solo con la taxonomía de GBIF (regions:import).
+Schedule::command('regions:enrich --limit=20')->everyTenMinutes()->withoutOverlapping();
+
 // Taxonomía de las especies nuevas desde GBIF (Backbone Taxonomy).
 Schedule::command('taxonomy:sync-gbif')->weeklyOn(0, '04:00')->withoutOverlapping();
 

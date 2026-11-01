@@ -308,7 +308,7 @@ class ExplorerService
      *
      * @return Collection<string, Taxa> indexado por species_key de GBIF
      */
-    private function persistGbifTaxa(Collection $buckets, array $details): Collection
+    public function persistGbifTaxa(Collection $buckets, array $details): Collection
     {
         $keys = $buckets->pluck('species_key')->map(fn ($key) => (string) $key)->all();
         $byKey = Taxa::whereIn('gbif_taxon_key', $keys)->get()->keyBy(fn (Taxa $taxon) => (string) $taxon->gbif_taxon_key);
