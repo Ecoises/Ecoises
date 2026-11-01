@@ -2,17 +2,21 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Models\User;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ImageColumn;
-use Filament\Tables\Table;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 class UsersTable
 {
@@ -21,47 +25,35 @@ class UsersTable
         return $table
             ->columns([
                 ImageColumn::make('avatar')
-                    ->label('Avatar')
+                    ->label('')
                     ->circular()
                     ->disk('public')
-                    ->defaultImageUrl(fn ($record) => 'https://ui-avatars.com/api/?name=' . urlencode($record->full_name ?? $record->email) . '&color=7F9CF5&background=EBF4FF'),
-                
+                    ->imageSize(40)
+                    ->defaultImageUrl(fn (User $record): string => self::initialsAvatar($record)),
+
                 TextColumn::make('full_name')
-                    ->label('Nombre Completo')
-                    ->searchable()
+                    ->label('Usuario')
+                    ->description(fn (User $record): string => $record->email)
+                    ->searchable(['full_name', 'email'])
                     ->sortable(),
-                
-                TextColumn::make('email')
-                    ->label('Correo Electrónico')
-                    ->searchable()
-                    ->sortable()
-                    ->copyable(),
-                
+
                 TextColumn::make('roles.name')
-                    ->label('Roles')
+                    ->label('Rol')
                     ->badge()
-                    ->colors([
-                        'danger' => 'super_admin',
-                        'warning' => 'editor',
-                        'success' => 'educador',
-                        'primary' => 'panel_user',
-                    ])
-                    ->searchable(),
-                
+                    ->color(fn (string $state): string => self::roleColor($state))
+                    ->placeholder('Usuario de la app'),
+
                 IconColumn::make('is_active')
-                    ->label('Estado')
+                    ->label('Activo')
                     ->boolean()
-                    ->trueIcon('heroicon-o-check-circle')
-                    ->falseIcon('heroicon-o-x-circle')
-                    ->trueColor('success')
-                    ->falseColor('danger'),
-                
+                    ->alignCenter(),
+
                 TextColumn::make('total_score')
-                    ->label('Puntuación')
+                    ->label('Puntos')
                     ->numeric()
                     ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                
+                    ->alignEnd(),
+
                 TextColumn::make('level')
                     ->label('Nivel')
                     ->numeric()
@@ -69,16 +61,17 @@ class UsersTable
                     ->badge()
                     ->color('success')
                     ->toggleable(isToggledHiddenByDefault: true),
-                
-                TextColumn::make('created_at')
-                    ->label('Fecha de Registro')
-                    ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(),
-                
+
                 TextColumn::make('last_activity_at')
-                    ->label('Última Actividad')
-                    ->dateTime('d/m/Y H:i')
+                    ->label('Última actividad')
+                    ->since()
+                    ->sortable()
+                    ->placeholder('Sin actividad')
+                    ->toggleable(),
+
+                TextColumn::make('created_at')
+                    ->label('Registro')
+                    ->dateTime('d/m/Y')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -88,7 +81,6 @@ class UsersTable
                     ->relationship('roles', 'name')
                     ->multiple()
                     ->preload(),
-                
                 TernaryFilter::make('is_active')
                     ->label('Estado')
                     ->placeholder('Todos')
@@ -97,14 +89,51 @@ class UsersTable
             ])
             ->recordActions([
                 ViewAction::make(),
-                EditAction::make(),
-                DeleteAction::make(),
+                ActionGroup::make([
+                    EditAction::make(),
+                    DeleteAction::make()
+                        ->hidden(fn (User $record): bool => $record->is(auth()->user())),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    // Nadie puede borrar su propia cuenta desde una acción masiva.
+                    DeleteBulkAction::make()
+                        ->using(fn (Collection $records) => $records
+                            ->reject(fn (User $record): bool => $record->is(auth()->user()))
+                            ->each->delete()),
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /** Avatar con iniciales generado en el servidor, sin servicios externos. */
+    public static function initialsAvatar(User $record): string
+    {
+        $initials = Str::of($record->full_name ?: $record->email)
+            ->explode(' ')
+            ->filter()
+            ->take(2)
+            ->map(fn (string $part): string => Str::upper(Str::substr($part, 0, 1)))
+            ->join('');
+
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+            .'<rect width="64" height="64" fill="#ecfccb"/>'
+            .'<text x="50%" y="50%" dy=".35em" text-anchor="middle" font-family="Inter, sans-serif" font-size="26" font-weight="600" fill="#4d7c0f">'
+            .e($initials)
+            .'</text></svg>';
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
+    }
+
+    public static function roleColor(string $role): string
+    {
+        return match ($role) {
+            'super_admin' => 'danger',
+            'editor' => 'warning',
+            'educador' => 'success',
+            'moderador' => 'info',
+            default => 'gray',
+        };
     }
 }

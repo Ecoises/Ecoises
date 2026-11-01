@@ -15,14 +15,38 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 class TaxaResource extends Resource
 {
     protected static ?string $model = Taxa::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static ?string $slug = 'especies';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBugAnt;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Biodiversidad';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $navigationLabel = 'Especies';
+
+    protected static ?string $modelLabel = 'Especie';
+
+    protected static ?string $pluralModelLabel = 'Especies';
 
     protected static ?string $recordTitleAttribute = 'scientific_name';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['scientific_name', 'common_name'];
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return array_filter(['Nombre común' => $record->common_name, 'Familia' => $record->family]);
+    }
 
     public static function form(Schema $schema): Schema
     {

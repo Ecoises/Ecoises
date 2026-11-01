@@ -15,7 +15,8 @@ class EditUser extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->hidden(fn (): bool => $this->getRecord()->is(auth()->user())),
         ];
     }
 }
