@@ -105,7 +105,9 @@ class RegionSpeciesService
         return [
             'total' => RegionSpecies::query()->where('region_code', $regionCode)->count(),
             'in_catalog' => $base()->count(),
-            'photo' => $base()->whereHas('apiReferences', fn ($query) => $query->where('api_source', 'inaturalist')->whereNotNull(DB::raw("JSON_EXTRACT(data, '$.default_photo')")))->count(),
+            // JSON_TYPE evita contar como foto un "default_photo": null.
+            'photo' => $base()->whereHas('apiReferences', fn ($query) => $query->whereIn('api_source', ['inaturalist', ManualPhotoService::SOURCE])->whereRaw("JSON_TYPE(JSON_EXTRACT(data, '$.default_photo')) = 'OBJECT'"))->count(),
+            'manual_photo' => $base()->whereHas('apiReferences', $reference(ManualPhotoService::SOURCE))->count(),
             'gallery' => $base()->whereHas('apiReferences', fn ($query) => $query->where('api_source', 'inaturalist')->whereRaw("JSON_LENGTH(JSON_EXTRACT(data, '$.gallery')) > 0"))->count(),
             'interactions' => $base()->whereHas('apiReferences', $reference('globi'))->count(),
             'own_text' => $base()->whereHas('ecologyText', fn ($query) => $query->where('status', '!=', 'rejected'))->count(),

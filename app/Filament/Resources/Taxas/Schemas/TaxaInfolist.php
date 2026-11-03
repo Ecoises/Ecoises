@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Taxas\Schemas;
 
 use App\Enums\ConservationStatus;
 use App\Models\Taxa;
+use App\Services\Biodiversity\ManualPhotoService;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -74,11 +75,18 @@ class TaxaInfolist
                         ->schema([
                             ImageEntry::make('photo')
                                 ->hiddenLabel()
-                                ->state(fn (Taxa $record): ?string => $record->apiReferences->firstWhere('api_source', 'inaturalist')?->data['default_photo']['medium_url'] ?? null)
+                                ->state(fn (Taxa $record): ?string => self::photo($record)['medium_url'] ?? null)
                                 ->imageWidth('100%')
                                 ->imageHeight('auto')
                                 ->extraImgAttributes(['class' => 'rounded-lg object-cover aspect-[4/3]'])
                                 ->placeholder('Sin foto'),
+                            TextEntry::make('photo_attribution')
+                                ->hiddenLabel()
+                                ->state(fn (Taxa $record): ?string => self::photo($record)['attribution'] ?? null)
+                                ->badge(fn (Taxa $record): bool => (bool) (self::photo($record)['manual'] ?? false))
+                                ->color('success')
+                                ->size('xs')
+                                ->visible(fn (Taxa $record): bool => filled(self::photo($record)['attribution'] ?? null)),
                         ]),
 
                     Section::make('Conservación')
@@ -123,5 +131,13 @@ class TaxaInfolist
                 ])
                     ->columnSpan(['lg' => 1]),
             ]);
+    }
+
+    /** Foto que ve la app: la subida por el equipo o, si no hay, la de iNaturalist. */
+    private static function photo(Taxa $record): array
+    {
+        return app(ManualPhotoService::class)->photoFor($record)
+            ?? $record->apiReferences->firstWhere('api_source', 'inaturalist')?->data['default_photo']
+            ?? [];
     }
 }

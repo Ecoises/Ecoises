@@ -188,6 +188,13 @@ class Taxa extends Model
         }
     }
 
+    // La foto subida a mano por el equipo manda sobre cualquier fuente externa.
+    $manualPhoto = $this->apiReferences->firstWhere('api_source', 'manual')?->data['default_photo'] ?? null;
+    if ($manualPhoto) {
+        $enriched['default_photo'] = $manualPhoto;
+        $enriched['gallery'] = array_values(array_merge([$manualPhoto], $enriched['gallery'] ?? []));
+    }
+
     // Asegurar que los campos locales de trazabilidad siempre estén presentes
     $enriched['taxon_author']        = $enriched['taxon_author'] ?? null;
     $enriched['inventory_author']    = $enriched['inventory_author'] ?? null;

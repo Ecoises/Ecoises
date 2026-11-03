@@ -401,7 +401,9 @@ class ExplorerService
      */
     private function applyOfficialLabels(array $cards): array
     {
-        // Sin foto propia: la de su género o, si no hay, la de su familia.
+        // Primero las fotos subidas a mano por el equipo; luego, sin foto propia,
+        // la de su género o, si no hay, la de su familia.
+        $cards = app(ManualPhotoService::class)->overrideCards($cards);
         $cards = $this->groupPhotos->fillCards($cards);
 
         $taxa = Taxa::whereIn('id', array_column($cards, 'id'))

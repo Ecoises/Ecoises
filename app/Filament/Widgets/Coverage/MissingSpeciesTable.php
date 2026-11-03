@@ -30,7 +30,7 @@ class MissingSpeciesTable extends TableWidget
 
     protected int|string|array $columnSpan = 'full';
 
-    private const HAS_PHOTO = "EXISTS (SELECT 1 FROM taxon_api_references r WHERE r.taxon_id = taxa.id AND r.api_source = 'inaturalist' AND JSON_EXTRACT(r.data, '$.default_photo') IS NOT NULL)";
+    private const HAS_PHOTO = "EXISTS (SELECT 1 FROM taxon_api_references r WHERE r.taxon_id = taxa.id AND r.api_source IN ('inaturalist', 'manual') AND JSON_TYPE(JSON_EXTRACT(r.data, '$.default_photo')) = 'OBJECT')";
 
     private const HAS_GALLERY = "EXISTS (SELECT 1 FROM taxon_api_references r WHERE r.taxon_id = taxa.id AND r.api_source = 'inaturalist' AND JSON_LENGTH(JSON_EXTRACT(r.data, '$.gallery')) > 0)";
 
