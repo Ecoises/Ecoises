@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\PilotService;
 use Google\Client;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -60,6 +61,13 @@ class GoogleController extends Controller
                     $user->avatar = $picture; // Guarda el avatar si existe
                     $user->save();
                 } else {
+                    // Durante el piloto, solo cuentas nuevas con correo institucional.
+                    if (! app(PilotService::class)->allowsEmail($email)) {
+                        return response()->json([
+                            'message' => 'Durante el piloto solo pueden registrarse cuentas institucionales ('.implode(', ', config('pilot.allowed_email_domains')).').',
+                        ], 403);
+                    }
+
                     // Si no existe ningún usuario con ese google_id ni email,
                     // crea un nuevo usuario.
                     $user = User::create([

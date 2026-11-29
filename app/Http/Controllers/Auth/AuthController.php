@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\PilotService;
 use Exception;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
@@ -24,6 +25,14 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
         ]);
+
+        if (! app(PilotService::class)->allowsEmail($request->email)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Durante el piloto solo pueden registrarse cuentas institucionales ('.implode(', ', config('pilot.allowed_email_domains')).').',
+                'errors' => ['email' => ['Usa tu correo institucional.']],
+            ], 422);
+        }
 
         $user = User::create([
             'full_name' => $request->full_name,
