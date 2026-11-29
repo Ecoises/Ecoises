@@ -23,7 +23,6 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             UserSeeder::class,
-            ApiConfigurationSeeder::class,
             GamificationDefaultsSeeder::class,
             ContentPublishingPermissionsSeeder::class,
             DashboardPermissionsSeeder::class,

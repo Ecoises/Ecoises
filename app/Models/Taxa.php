@@ -114,11 +114,6 @@ class Taxa extends Model
         );
     }
 
-    public function identifications(): HasMany
-    {
-        return $this->hasMany(Identification::class, 'taxon_id');
-    }
-
     /**
      * El nombre científico se guarda siempre sin autor ("Quiscalus lugubris",
      * no "Quiscalus lugubris Swainson, 1838"); el autor va a `taxon_author`.

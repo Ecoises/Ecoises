@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UnifiedApiCache extends Model
 {
-    use HasFactory;
+    use HasFactory, Prunable;
     
     /**
      * The attributes that are mass assignable.
@@ -43,6 +45,15 @@ class UnifiedApiCache extends Model
         'expires_at' => 'datetime',
         'last_accessed_at' => 'datetime',
     ];
+
+    /**
+     * Una respuesta vencida ya no se vuelve a leer (las consultas filtran por
+     * expires_at > now()), así que `model:prune` la borra un día después.
+     */
+    public function prunable(): Builder
+    {
+        return static::where('expires_at', '<', now()->subDay());
+    }
 
     // Relaciones
 

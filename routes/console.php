@@ -58,3 +58,9 @@ Schedule::call(fn () => \Illuminate\Notifications\DatabaseNotification::query()
     ->whereNotNull('read_at')
     ->where('created_at', '<', now()->subDays(90))
     ->delete())->name('notifications:prune')->dailyAt('05:00');
+
+// Respuestas de APIs externas vencidas: nunca se vuelven a leer y eran ~90 % de la tabla.
+// Cada hora, porque el servidor local solo está encendido mientras se trabaja.
+Schedule::command('model:prune', ['--model' => [\App\Models\UnifiedApiCache::class]])
+    ->hourly()
+    ->withoutOverlapping();
