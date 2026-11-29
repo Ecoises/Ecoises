@@ -71,7 +71,7 @@ class ObservationController extends Controller
     {
         $observation = Observation::with([
             'user:id,full_name,avatar',
-            'taxon:id,scientific_name,common_name,conservation_status',
+            'taxon:id,scientific_name,common_name,iucn_category',
             'challenge:id,title,reward_points,target_value',
             'photos',
             'comments.user:id,full_name,avatar',

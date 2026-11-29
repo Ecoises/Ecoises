@@ -118,8 +118,6 @@ class EnrichSpeciesJob implements ShouldQueue, ShouldBeUnique
                 'order_name' => $canonical['order'] ?? null,
                 'family' => $canonical['family'] ?? null,
                 'genus' => $canonical['genus'] ?? null,
-                'species' => $canonical['species'] ?? null,
-                'conservation_status' => $canonical['conservationStatus'] ?? null,
                 'is_native' => $canonical['isNative'] ?? null,
                 'is_endemic' => $canonical['isEndemic'] ?? null,
                 'is_introduced' => $canonical['isIntroduced'] ?? null,

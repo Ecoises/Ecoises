@@ -20,13 +20,16 @@ class RegionSpeciesTest extends TestCase
         Schema::create('taxa', function (Blueprint $table): void {
             $table->id();
             $table->string('scientific_name')->unique();
+            $table->string('specific_epithet')->nullable();
+            $table->string('infraspecific_epithet')->nullable();
+            $table->string('scientific_name_authorship')->nullable();
             $table->string('common_name')->nullable();
             $table->string('gbif_taxon_key')->nullable();
             foreach (['kingdom', 'phylum', 'class', 'order_name', 'family', 'genus'] as $rank) {
                 $table->string($rank)->nullable();
             }
             $table->string('sync_status')->default('pending');
-            $table->integer('observation_count')->default(0);
+            $table->integer('inat_observations_count')->default(0);
             $table->timestamps();
         });
 
@@ -73,11 +76,11 @@ class RegionSpeciesTest extends TestCase
     public function test_species_of_priority_departments_go_first(): void
     {
         config(['regions.priority' => ['COL.12_2']]);
-        $popular = Taxa::create(['scientific_name' => 'Pitangus sulphuratus', 'observation_count' => 900]);
-        $fromCesar = Taxa::create(['scientific_name' => 'Gonopterodendron arboreum', 'observation_count' => 10]);
+        $popular = Taxa::create(['scientific_name' => 'Pitangus sulphuratus', 'inat_observations_count' => 900]);
+        $fromCesar = Taxa::create(['scientific_name' => 'Gonopterodendron arboreum', 'inat_observations_count' => 10]);
         RegionSpecies::create(['region_code' => 'COL.12_2', 'gbif_taxon_key' => '1', 'taxon_id' => $fromCesar->id]);
 
-        $order = Taxa::query()->priorityRegionsFirst()->orderByDesc('observation_count')->pluck('id')->all();
+        $order = Taxa::query()->priorityRegionsFirst()->orderByDesc('inat_observations_count')->pluck('id')->all();
 
         $this->assertSame([$fromCesar->id, $popular->id], $order);
     }

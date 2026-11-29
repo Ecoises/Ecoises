@@ -35,15 +35,13 @@ class TaxaForm
                                 TextInput::make('common_name')
                                     ->label('Nombre común')
                                     ->maxLength(255),
-                                TextInput::make('taxon_author')
-                                    ->label('Autor del taxón')
+                                TextInput::make('scientific_name_authorship')
+                                    ->label('Autor del nombre')
                                     ->placeholder('Linnaeus, 1758'),
-                                TextInput::make('inventory_author')
-                                    ->label('Autor del inventario'),
-                                Textarea::make('attribution')
-                                    ->label('Atribución')
-                                    ->rows(2)
-                                    ->columnSpanFull(),
+                                Select::make('taxon_rank')
+                                    ->label('Rango')
+                                    ->options(['species' => 'Especie', 'subspecies' => 'Subespecie', 'variety' => 'Variedad', 'form' => 'Forma', 'genus' => 'Género', 'family' => 'Familia', 'order' => 'Orden', 'class' => 'Clase', 'phylum' => 'Filo', 'kingdom' => 'Reino'])
+                                    ->native(false),
                             ])
                             ->columns(2),
 
@@ -56,27 +54,14 @@ class TaxaForm
                                 TextInput::make('order_name')->label('Orden'),
                                 TextInput::make('family')->label('Familia'),
                                 TextInput::make('genus')->label('Género'),
-                                TextInput::make('species')->label('Epíteto específico'),
+                                TextInput::make('specific_epithet')->label('Epíteto específico')->disabled()->dehydrated(false),
+                                TextInput::make('infraspecific_epithet')->label('Epíteto infraespecífico')->disabled()->dehydrated(false),
                             ])
                             ->columns(3),
 
                         Tab::make('Conservación')
                             ->icon(Heroicon::OutlinedShieldExclamation)
                             ->schema([
-                                Select::make('conservation_status')
-                                    ->label('Estado de conservación')
-                                    ->options(ConservationStatus::class)
-                                    ->native(false),
-                                Select::make('conservation_status_scope')
-                                    ->label('Alcance')
-                                    ->options(['colombia' => 'Colombia', 'global' => 'Global'])
-                                    ->native(false),
-                                TextInput::make('conservation_status_source')->label('Fuente'),
-                                TextInput::make('conservation_status_authority')->label('Autoridad'),
-                                TextInput::make('conservation_status_url')
-                                    ->label('Enlace a la fuente')
-                                    ->url()
-                                    ->columnSpanFull(),
                                 Fieldset::make('Lista Roja de la UICN')
                                     ->schema([
                                         Select::make('iucn_category')
@@ -109,8 +94,8 @@ class TaxaForm
                                 DateTimePicker::make('last_synced_at')->label('Última sincronización')->disabled()->dehydrated(false),
                                 TextInput::make('gbif_taxon_key')->label('Clave GBIF')->disabled()->dehydrated(false),
                                 TextInput::make('inat_taxon_id')->label('ID iNaturalist')->disabled()->dehydrated(false),
-                                TextInput::make('observation_count')->label('Observaciones')->numeric()->disabled()->dehydrated(false),
-                                TextInput::make('local_records_count')->label('Registros locales')->numeric()->disabled()->dehydrated(false),
+                                TextInput::make('taxonomic_status')->label('Estado en GBIF')->disabled()->dehydrated(false),
+                                TextInput::make('inat_observations_count')->label('Observaciones en iNaturalist')->numeric()->disabled()->dehydrated(false),
                             ])
                             ->columns(2)
                             ->visibleOn('edit'),

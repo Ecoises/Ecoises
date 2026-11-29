@@ -241,9 +241,9 @@ class DailySpeciesController extends Controller
             $sentence .= ' '.Str::ucfirst($status).'.';
         }
 
-        $records = (int) ($taxon->local_records_count ?: $taxon->observation_count);
+        $records = (int) $taxon->inat_observations_count;
         if ($records > 0) {
-            $sentence .= " Cuenta con {$records} ".($records === 1 ? 'registro' : 'registros').' en EcoIses.';
+            $sentence .= " Cuenta con {$records} ".($records === 1 ? 'registro' : 'registros').' en iNaturalist.';
         }
 
         return $sentence;

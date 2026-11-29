@@ -73,11 +73,11 @@ class TaxasTable
                     ->searchable()
                     ->sortable()
                     ->placeholder('—'),
-                TextColumn::make('conservation_status')
-                    ->label('Conservación')
+                TextColumn::make('iucn_category')
+                    ->label('UICN')
                     ->badge()
                     ->formatStateUsing(fn (?string $state) => ConservationStatus::tryFrom((string) $state)?->value ?? $state)
-                    ->tooltip(fn (Taxa $record) => ConservationStatus::tryFrom((string) $record->conservation_status)?->getLabel())
+                    ->tooltip(fn (Taxa $record) => ConservationStatus::tryFrom((string) $record->iucn_category)?->getLabel())
                     ->color(fn (?string $state) => ConservationStatus::tryFrom((string) $state)?->getColor() ?? 'gray')
                     ->placeholder('—')
                     ->sortable(),
@@ -89,15 +89,15 @@ class TaxasTable
                     ->label('Endémica')
                     ->boolean()
                     ->alignCenter(),
-                TextColumn::make('observation_count')
-                    ->label('Observaciones')
+                TextColumn::make('inat_observations_count')
+                    ->label('Obs. iNaturalist')
                     ->numeric()
                     ->sortable()
                     ->alignEnd(),
                 TextColumn::make('kingdom')->label('Reino')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('order_name')->label('Orden')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('genus')->label('Género')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('iucn_category')->label('UICN')->badge()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('taxon_rank')->label('Rango')->badge()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('sync_status')
                     ->label('Sincronización')
                     ->badge()
@@ -106,11 +106,6 @@ class TaxasTable
                         'failed' => 'danger',
                         default => 'warning',
                     })
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('last_observed_at')
-                    ->label('Última observación')
-                    ->since()
-                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             // Foto y origen de la foto con subconsultas (sin cargar el JSON completo):
@@ -141,8 +136,8 @@ class TaxasTable
                         'external' => $query->whereRaw('NOT '.self::HAS_MANUAL_PHOTO)->whereRaw(self::HAS_OWN_PHOTO),
                         default => $query,
                     }),
-                SelectFilter::make('conservation_status')
-                    ->label('Estado de conservación')
+                SelectFilter::make('iucn_category')
+                    ->label('Categoría UICN')
                     ->options(ConservationStatus::class)
                     ->multiple(),
                 SelectFilter::make('kingdom')
@@ -173,7 +168,7 @@ class TaxasTable
                     DeleteBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('observation_count', 'desc')
+            ->defaultSort('inat_observations_count', 'desc')
             ->paginated([25, 50, 100]);
     }
 

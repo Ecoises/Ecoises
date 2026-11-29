@@ -93,7 +93,7 @@ class ChallengeController extends Controller
                 'common_name' => $taxon['common_name'],
                 'default_photo' => $taxon['default_photo'] ?? null,
                 'is_endemic' => (bool) ($taxon['is_endemic'] ?? false),
-                'conservation_status' => $taxon['conservation_status'] ?? null,
+                'conservation_status' => $taxon['iucn_category'] ?? null,
             ] : null,
             'my_progress' => $participation ? [
                 'progress' => (int) $participation->progress_value,

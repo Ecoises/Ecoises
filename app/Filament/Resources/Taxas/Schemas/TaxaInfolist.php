@@ -7,6 +7,7 @@ use App\Models\Taxa;
 use App\Services\Biodiversity\ManualPhotoService;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\ImageEntry;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -32,8 +33,12 @@ class TaxaInfolist
                             TextEntry::make('common_name')
                                 ->hiddenLabel()
                                 ->placeholder('Sin nombre común'),
-                            TextEntry::make('taxon_author')
-                                ->label('Autor')
+                            TextEntry::make('scientific_name_authorship')
+                                ->label('Autor del nombre')
+                                ->placeholder('—'),
+                            TextEntry::make('taxon_rank')
+                                ->label('Rango')
+                                ->badge()
                                 ->placeholder('—'),
                         ]),
 
@@ -58,13 +63,21 @@ class TaxaInfolist
                         ])
                         ->collapsible(),
 
-                    Section::make('Inventario')
+                    Section::make('Registros en sedes')
                         ->icon(Heroicon::OutlinedClipboardDocumentList)
                         ->schema([
-                            TextEntry::make('inventory_author')->label('Autor del inventario')->placeholder('—'),
-                            TextEntry::make('attribution')->label('Atribución')->placeholder('—')->columnSpanFull(),
+                            RepeatableEntry::make('siteRecords')
+                                ->hiddenLabel()
+                                ->schema([
+                                    TextEntry::make('site.name')->label('Sede'),
+                                    TextEntry::make('research_group')->label('Grupo')->placeholder('—'),
+                                    TextEntry::make('recorded_by')->label('Registrado por')->placeholder('—'),
+                                    TextEntry::make('individual_count')->label('Registros')->placeholder('—'),
+                                    TextEntry::make('reference')->label('Referencia')->placeholder('—')->columnSpanFull(),
+                                ])
+                                ->columns(2)
+                                ->placeholder('No aparece en ninguna lista de sede.'),
                         ])
-                        ->columns(2)
                         ->collapsible()
                         ->collapsed(),
                 ])
@@ -92,21 +105,11 @@ class TaxaInfolist
                     Section::make('Conservación')
                         ->icon(Heroicon::OutlinedShieldExclamation)
                         ->schema([
-                            TextEntry::make('conservation_status')
-                                ->label('Estado')
-                                ->badge()
-                                ->formatStateUsing(fn (?string $state) => ConservationStatus::tryFrom((string) $state)?->getLabel() ?? $state)
-                                ->color(fn (?string $state) => ConservationStatus::tryFrom((string) $state)?->getColor() ?? 'gray')
-                                ->placeholder('Sin evaluar'),
                             TextEntry::make('iucn_category')
                                 ->label('Lista Roja UICN')
                                 ->badge()
                                 ->formatStateUsing(fn (?string $state) => ConservationStatus::tryFrom((string) $state)?->getLabel() ?? $state)
                                 ->color(fn (?string $state) => ConservationStatus::tryFrom((string) $state)?->getColor() ?? 'gray')
-                                ->placeholder('—'),
-                            TextEntry::make('conservation_status_source')
-                                ->label('Fuente')
-                                ->url(fn (Taxa $record): ?string => $record->conservation_status_url, shouldOpenInNewTab: true)
                                 ->placeholder('—'),
                         ]),
 
@@ -122,9 +125,7 @@ class TaxaInfolist
                     Section::make('Actividad')
                         ->icon(Heroicon::OutlinedChartBar)
                         ->schema([
-                            TextEntry::make('observation_count')->label('Observaciones')->numeric(),
-                            TextEntry::make('local_records_count')->label('Registros locales')->numeric(),
-                            TextEntry::make('last_observed_at')->label('Última observación')->since()->placeholder('—'),
+                            TextEntry::make('inat_observations_count')->label('Observaciones en iNaturalist')->numeric(),
                             TextEntry::make('last_synced_at')->label('Sincronizada')->since()->placeholder('Nunca'),
                         ])
                         ->columns(2),

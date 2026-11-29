@@ -25,6 +25,9 @@ class EcologyTextTest extends TestCase
         Schema::create('taxa', function (Blueprint $table): void {
             $table->id();
             $table->string('scientific_name')->unique();
+            $table->string('specific_epithet')->nullable();
+            $table->string('infraspecific_epithet')->nullable();
+            $table->string('scientific_name_authorship')->nullable();
             $table->string('common_name')->nullable();
             $table->string('kingdom')->nullable();
             $table->string('class')->nullable();
@@ -34,8 +37,8 @@ class EcologyTextTest extends TestCase
             $table->boolean('is_native')->nullable();
             $table->boolean('is_endemic')->nullable();
             $table->boolean('is_introduced')->nullable();
-            $table->string('conservation_status')->nullable();
-            $table->integer('observation_count')->default(0);
+            $table->string('iucn_category', 2)->nullable();
+            $table->integer('inat_observations_count')->default(0);
             $table->timestamps();
         });
 

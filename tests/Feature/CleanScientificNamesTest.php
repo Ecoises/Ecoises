@@ -19,8 +19,10 @@ class CleanScientificNamesTest extends TestCase
         Schema::create('taxa', function (Blueprint $table): void {
             $table->id();
             $table->string('scientific_name')->unique();
+            $table->string('specific_epithet')->nullable();
+            $table->string('infraspecific_epithet')->nullable();
             $table->string('common_name')->nullable();
-            $table->string('taxon_author')->nullable();
+            $table->string('scientific_name_authorship')->nullable();
             $table->string('gbif_taxon_key')->nullable();
             $table->string('inat_taxon_id')->nullable();
             $table->string('sync_status')->nullable();
@@ -48,7 +50,7 @@ class CleanScientificNamesTest extends TestCase
         $taxon = Taxa::create(['scientific_name' => 'Quiscalus lugubris Swainson, 1838']);
 
         $this->assertSame('Quiscalus lugubris', $taxon->scientific_name);
-        $this->assertSame('Swainson, 1838', $taxon->taxon_author);
+        $this->assertSame('Swainson, 1838', $taxon->scientific_name_authorship);
     }
 
     public function test_it_merges_the_authored_duplicate_into_the_clean_species(): void
@@ -67,7 +69,7 @@ class CleanScientificNamesTest extends TestCase
         $this->assertDatabaseMissing('taxa', ['id' => $duplicate]);
         $clean->refresh();
         $this->assertSame('2484159', $clean->gbif_taxon_key);
-        $this->assertSame('Swainson, 1838', $clean->taxon_author);
+        $this->assertSame('Swainson, 1838', $clean->scientific_name_authorship);
         $this->assertSame(1, DB::table('observations')->where('taxon_id', $clean->id)->count());
         $this->assertSame(['gbif', 'inaturalist'], DB::table('taxon_api_references')->where('taxon_id', $clean->id)->orderBy('api_source')->pluck('api_source')->all());
         Queue::assertNothingPushed();

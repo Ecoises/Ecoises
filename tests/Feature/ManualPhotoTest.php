@@ -20,6 +20,9 @@ class ManualPhotoTest extends TestCase
         Schema::create('taxa', function (Blueprint $table): void {
             $table->id();
             $table->string('scientific_name')->unique();
+            $table->string('specific_epithet')->nullable();
+            $table->string('infraspecific_epithet')->nullable();
+            $table->string('scientific_name_authorship')->nullable();
             $table->timestamps();
         });
 

@@ -88,7 +88,7 @@ class TaxonCatalogService
             ->where(fn ($builder) => $builder
                 ->where('scientific_name', 'like', "%{$query}%")
                 ->orWhere('common_name', 'like', "%{$query}%"))
-            ->orderByDesc('observation_count')
+            ->orderByDesc('inat_observations_count')
             ->paginate($perPage);
 
         $this->queueEnrichment(collect($paginator->items()));
@@ -173,7 +173,7 @@ class TaxonCatalogService
                     ->where($rank, $base->{$rank})
                     ->whereKeyNot($base->id)
                     ->whereNotIn('id', $related->pluck('id'))
-                    ->orderByDesc('observation_count')
+                    ->orderByDesc('inat_observations_count')
                     ->limit($limit - $related->count())
                     ->get()
             );

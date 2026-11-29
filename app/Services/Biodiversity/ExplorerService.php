@@ -165,8 +165,10 @@ class ExplorerService
         // Nativas, endémicas y amenazadas: GBIF casi nunca trae ese dato, así que
         // se usan las banderas del catálogo local para las especies que ya conocemos.
         if (! empty($filters['native']) || ! empty($filters['endemic']) || ! empty($filters['threatened'])) {
-            $known = Taxa::whereIn('gbif_taxon_key', $entries->pluck('species_key'))->get()
-                ->filter(fn (Taxa $taxon) => $this->passesLocalFlags($taxon, $filters))
+            $taxa = Taxa::whereIn('gbif_taxon_key', $entries->pluck('species_key'))->get();
+            $labels = ! empty($filters['threatened']) ? $this->labels->labelsForMany($taxa) : [];
+            $known = $taxa
+                ->filter(fn (Taxa $taxon) => $this->passesLocalFlags($taxon, $filters, $labels[$taxon->id] ?? null))
                 ->pluck('gbif_taxon_key')->map(fn ($key) => (string) $key)->flip();
             $entries = $entries->filter(fn (array $entry) => $known->has($entry['species_key']))->values();
         }
@@ -185,7 +187,7 @@ class ExplorerService
      * Nativas, endémicas y amenazadas no se pueden filtrar bien en GBIF: se usan las banderas
      * del catálogo local, que vienen de iNaturalist con su fuente.
      */
-    private function passesLocalFlags(Taxa $taxon, array $filters): bool
+    private function passesLocalFlags(Taxa $taxon, array $filters, ?array $labels = null): bool
     {
         if (! empty($filters['native']) && ! $taxon->is_native) {
             return false;
@@ -195,7 +197,14 @@ class ExplorerService
             return false;
         }
 
-        return empty($filters['threatened']) || in_array($taxon->conservation_status, self::THREATENED_STATUSES, true);
+        if (empty($filters['threatened'])) {
+            return true;
+        }
+
+        // Amenazada en Colombia (Res. 0126/2024) o en la Lista Roja global.
+        $code = $labels['national']['code'] ?? $taxon->iucn_category;
+
+        return in_array($code, self::THREATENED_STATUSES, true);
     }
 
     /** Parámetros de species_counts. Devuelve null si la búsqueda no encontró ningún taxón. */
@@ -388,8 +397,8 @@ class ExplorerService
             'is_native' => (bool) ($data['is_native'] ?? false),
             'is_endemic' => (bool) ($data['is_endemic'] ?? false),
             'is_introduced' => (bool) ($data['is_introduced'] ?? false),
-            'is_threatened' => in_array($taxon->conservation_status, self::THREATENED_STATUSES, true),
-            'conservation_status' => $taxon->conservation_status,
+            'is_threatened' => in_array($taxon->iucn_category, self::THREATENED_STATUSES, true),
+            'conservation_status' => $taxon->iucn_category,
             'group' => $taxon->class ?: $taxon->kingdom,
             'source' => $source,
         ], $extra);

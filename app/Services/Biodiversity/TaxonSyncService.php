@@ -23,12 +23,10 @@ class TaxonSyncService
         'order' => 'order_name',
         'family' => 'family',
         'genus' => 'genus',
-        'species' => 'species',
     ];
 
     public function __construct(
         private readonly INaturalistService $iNaturalist,
-        private readonly ConservationStatusResolver $conservation,
         private readonly EstablishmentStatusResolver $establishment,
     ) {}
 
@@ -82,13 +80,10 @@ class TaxonSyncService
                     $taxon->is_introduced = $flags['is_introduced'];
                 }
 
-                $this->applyConservation($taxon, $taxonData);
-
-                $taxon->observation_count = max(
-                    (int) ($taxon->observation_count ?? 0),
+                $taxon->inat_observations_count = max(
+                    (int) ($taxon->inat_observations_count ?? 0),
                     (int) ($taxonData['observations_count'] ?? 0)
                 );
-                $taxon->last_observed_at = now();
                 $taxon->save();
 
                 TaxonApiReference::updateOrCreate(
@@ -112,36 +107,6 @@ class TaxonSyncService
         }
     }
 
-    private function applyConservation(Taxa $taxon, array $taxonData): void
-    {
-        $conservation = $this->conservation->resolve(
-            $taxonData['conservation_statuses'] ?? $taxonData['conservation_status'] ?? null,
-            (int) config('services.inaturalist.preferred_place_id', 7196)
-        );
-        $taxon->conservation_status_synced_at = now();
-
-        if ($conservation['code']) {
-            $taxon->fill([
-                'conservation_status' => $conservation['code'],
-                'conservation_status_source' => 'inaturalist',
-                'conservation_status_scope' => $conservation['scope'],
-                'conservation_status_authority' => $conservation['authority'],
-                'conservation_status_url' => $conservation['url'],
-            ]);
-        } elseif (array_key_exists('conservation_status', $taxonData)
-            && ($taxon->conservation_status === 'NE' || $taxon->conservation_status_source === 'inaturalist')) {
-            // Que iNaturalist no tenga evaluación no equivale a la categoría formal NE.
-            $taxon->fill([
-                'conservation_status' => null,
-                'conservation_status_source' => 'inaturalist',
-                'conservation_status_scope' => null,
-                'conservation_status_authority' => null,
-                'conservation_status_url' => null,
-            ]);
-        } elseif ($taxon->conservation_status && ! $taxon->conservation_status_source) {
-            $taxon->conservation_status_source = 'legacy';
-        }
-    }
 
     /**
      * @return array<string, ?string> rango => nombre
