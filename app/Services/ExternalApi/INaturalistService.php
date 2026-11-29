@@ -284,6 +284,8 @@ class INaturalistService extends BaseApiService
         foreach ($rawResults as $index => $result) {
             try {
                 $normalized = $this->normalizeTaxonData($result);
+                // Nombre con el que iNaturalist encontró el taxón (p. ej. un sinónimo).
+                $normalized['matched_term'] = $result['matched_term'] ?? null;
                 $normalizedResults[] = $normalized;
             } catch (\Exception $e) {
                 Log::error("💥 Error normalizando resultado {$index}", [
