@@ -78,6 +78,30 @@ class Taxa extends Model
         'iucn_synced_at' => 'datetime',
     ];
 
+    /**
+     * La clave de GBIF es única: si al guardar ya la tiene otra especie (un
+     * sinónimo o una grafía vieja del mismo taxón), esta queda apuntando a
+     * aquella como nombre aceptado en vez de fallar.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Taxa $taxon): void {
+            if (! $taxon->isDirty('gbif_taxon_key') || blank($taxon->gbif_taxon_key)) {
+                return;
+            }
+
+            $taken = static::query()
+                ->where('gbif_taxon_key', $taxon->gbif_taxon_key)
+                ->when($taxon->exists, fn (Builder $query) => $query->whereKeyNot($taxon->getKey()))
+                ->exists();
+
+            if ($taken) {
+                $taxon->accepted_gbif_taxon_key = $taxon->gbif_taxon_key;
+                $taxon->gbif_taxon_key = $taxon->getOriginal('gbif_taxon_key');
+            }
+        });
+    }
+
     // Relaciones
     
     public function observations(): HasMany

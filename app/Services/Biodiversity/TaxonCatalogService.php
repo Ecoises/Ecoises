@@ -39,13 +39,18 @@ class TaxonCatalogService
         $match = $this->gbif->searchTaxon($taxon->scientific_name)['data'][0] ?? [];
         $isSpecies = in_array($match['matchType'] ?? 'NONE', ['EXACT', 'FUZZY'], true)
             && in_array($match['rank'] ?? null, ['SPECIES', 'SUBSPECIES'], true);
-        $key = $isSpecies ? ($match['speciesKey'] ?? $match['usageKey'] ?? null) : null;
+        $key = $isSpecies ? ($match['usageKey'] ?? null) : null;
 
         if ($key) {
-            $taxon->forceFill(['gbif_taxon_key' => (string) $key])->saveQuietly();
+            $taxon->forceFill([
+                'gbif_taxon_key' => (string) $key,
+                'taxon_rank' => strtolower($match['rank']),
+                'taxonomic_status' => isset($match['status']) ? strtolower($match['status']) : null,
+                'accepted_gbif_taxon_key' => ($match['status'] ?? null) === 'SYNONYM' ? ($match['acceptedUsageKey'] ?? null) : null,
+            ])->save();
         }
 
-        return $key ? (string) $key : null;
+        return $taxon->gbif_taxon_key ? (string) $taxon->gbif_taxon_key : null;
     }
 
     /**

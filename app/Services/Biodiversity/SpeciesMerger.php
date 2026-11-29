@@ -233,7 +233,11 @@ class SpeciesMerger
                 'isIntroduced' => $isIntroduced,
                 'defaultPhoto' => $defaultPhoto,
                 'rank' => $gbifData['rank'] ?? null,
-                'gbifTaxonKey' => $gbifData['taxonKey'] ?? $gbifData['key'] ?? null,
+                // species/match devuelve usageKey; solo vale si GBIF reconoció el nombre.
+                'gbifTaxonKey' => $gbifData['taxonKey'] ?? $gbifData['key']
+                    ?? (in_array($gbifData['matchType'] ?? null, ['EXACT', 'FUZZY'], true) ? ($gbifData['usageKey'] ?? null) : null),
+                'taxonomicStatus' => isset($gbifData['status']) ? strtolower($gbifData['status']) : null,
+                'acceptedGbifTaxonKey' => ($gbifData['status'] ?? null) === 'SYNONYM' ? ($gbifData['acceptedUsageKey'] ?? null) : null,
                 'inatTaxonId' => $inatData['id'] ?? null,
                 'gbifConfidence' => ($gbifData['matchType'] ?? null) === 'EXACT' ? 1.0 : 0.8,
                 'inatConfidence' => 1.0,

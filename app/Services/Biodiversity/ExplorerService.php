@@ -336,6 +336,8 @@ class ExplorerService
             $taxon = Taxa::firstOrCreate(['scientific_name' => $name], ['sync_status' => 'pending']);
             $taxon->fill(array_filter([
                 'gbif_taxon_key' => $key,
+                'taxon_rank' => $taxon->taxon_rank ?: (isset($detail['rank']) ? strtolower($detail['rank']) : null),
+                'taxonomic_status' => $taxon->taxonomic_status ?: (isset($detail['taxonomicStatus']) ? strtolower($detail['taxonomicStatus']) : null),
                 'kingdom' => $taxon->kingdom ?: ($detail['kingdom'] ?? null),
                 'phylum' => $taxon->phylum ?: ($detail['phylum'] ?? null),
                 'class' => $taxon->class ?: ($detail['class'] ?? null),

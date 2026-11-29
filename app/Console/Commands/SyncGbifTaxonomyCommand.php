@@ -81,13 +81,16 @@ class SyncGbifTaxonomyCommand extends Command
                     continue;
                 }
 
-                $taxon->gbif_taxon_key = (string) ($match['speciesKey'] ?? $match['usageKey']);
+                $taxon->gbif_taxon_key = (string) $match['usageKey'];
+                $taxon->taxon_rank = strtolower($match['rank']);
+                $taxon->taxonomic_status = isset($match['status']) ? strtolower($match['status']) : null;
+                $taxon->accepted_gbif_taxon_key = ($match['status'] ?? null) === 'SYNONYM' ? ($match['acceptedUsageKey'] ?? null) : null;
                 foreach (self::COLUMNS as $field => $column) {
                     if (! empty($match[$field])) {
                         $taxon->{$column} = $match[$field];
                     }
                 }
-                $taxon->saveQuietly();
+                $taxon->save();
                 Cache::put("taxonomy:gbif:{$taxon->id}", true, now()->addDays(90));
                 $resolved++;
             }
