@@ -391,6 +391,7 @@ class UNALLaPazCatalogSeeder extends Seeder
     {
         $site = Site::firstOrCreate(['slug' => 'unal-la-paz'], [
             'name' => 'Universidad Nacional de Colombia, sede La Paz',
+            'short_name' => 'UNAL de La Paz',
             'institution' => 'Universidad Nacional de Colombia',
             'region_code' => 'COL.12_2',
             'latitude' => 10.3897722,

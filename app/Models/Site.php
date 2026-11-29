@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Site extends Model
 {
     protected $fillable = [
-        'slug', 'name', 'institution', 'region_code', 'latitude', 'longitude',
+        'slug', 'name', 'short_name', 'institution', 'region_code', 'latitude', 'longitude',
         'radius_km', 'boundary', 'area_ha', 'is_active',
     ];
 

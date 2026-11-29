@@ -3,6 +3,8 @@
 namespace App\Services\Biodiversity;
 
 use App\Jobs\EnrichSpeciesJob;
+use App\Models\Site;
+use App\Models\SiteSpecies;
 use App\Models\Taxa;
 use App\Services\ExternalApi\GbifService;
 use App\Services\ExternalApi\INaturalistService;
@@ -75,18 +77,23 @@ class ExplorerService
         $idsByName = $this->persistINaturalistTaxa($species);
         $total = (int) ($response['pagination']['total'] ?? $species->count());
 
+        $cards = $species
+            ->map(fn (array $taxon) => $this->inatCard($taxon, $idsByName, $filters))
+            ->filter(fn ($card) => $card['id'])
+            ->values()
+            ->all();
+
+        // En la primera página, las especies de las listas de los semilleros de
+        // una sede cercana que nadie ha reportado en iNaturalist en la zona.
+        $siteOnly = $page === 1 ? $this->siteOnlyCards($filters, $params) : [];
+
         return [
             'success' => true,
-            'data' => $this->applyOfficialLabels(
-                $species
-                    ->map(fn (array $taxon) => $this->inatCard($taxon, $idsByName, $filters))
-                    ->filter(fn ($card) => $card['id'])
-                    ->values()
-                    ->all()
-            ),
+            'data' => $this->applyOfficialLabels([...$cards, ...$siteOnly]),
             'meta' => [
                 'source' => 'inaturalist',
                 'scope' => isset($params['lat']) ? 'nearby' : 'national',
+                'site_only_count' => count($siteOnly),
                 'pagination' => $this->pagination($total, $perPage, $page),
             ],
         ];
@@ -410,6 +417,94 @@ class ExplorerService
      * Sustituye el estatus de las tarjetas por las etiquetas oficiales
      * (Res. 0126/2024, UICN, Humboldt, GRIIS) para que coincidan con la ficha.
      */
+    /**
+     * Especies de la lista de una sede cercana (semilleros, inventarios) que no
+     * aparecen en iNaturalist para esa zona. Respetan la búsqueda y el grupo;
+     * con filtros de origen o amenaza no se agregan, porque esos los decide iNaturalist.
+     */
+    private function siteOnlyCards(array $filters, array $params): array
+    {
+        if (! isset($filters['lat'], $filters['lng']) || ! empty($filters['native']) || ! empty($filters['endemic']) || ! empty($filters['threatened'])) {
+            return [];
+        }
+
+        $radius = (float) ($filters['radius'] ?? 25);
+        $sites = Cache::remember('explorer:sites:v1', 600, fn () => Site::where('is_active', true)->get())
+            ->filter(fn (Site $site) => $site->distanceKm((float) $filters['lat'], (float) $filters['lng']) <= $radius);
+        if ($sites->isEmpty()) {
+            return [];
+        }
+
+        $query = mb_strtolower(trim((string) ($filters['q'] ?? '')));
+        $taxa = Taxa::with('apiReferences')
+            ->whereIn('id', SiteSpecies::approved()->whereIn('site_id', $sites->pluck('id'))->select('taxon_id'))
+            ->get()
+            ->filter(fn (Taxa $taxon) => $this->inGroup($taxon, $filters['group'] ?? null))
+            ->filter(fn (Taxa $taxon) => $query === '' || str_contains(mb_strtolower($taxon->scientific_name.' '.$taxon->common_name), $query));
+        if ($taxa->isEmpty()) {
+            return [];
+        }
+
+        // Cuáles sí tienen observaciones de calidad en iNaturalist en la zona (una consulta, cacheada 6 h).
+        $inatIds = $taxa->pluck('inat_taxon_id')->filter()->values();
+        $present = $inatIds->isEmpty() ? collect() : collect(Cache::remember(
+            'explorer:site-present:'.sha1(json_encode([$inatIds, $params['lat'] ?? null, $params['lng'] ?? null, $params['radius'] ?? null])),
+            6 * 3600,
+            fn () => array_column($this->inat->getSpeciesCounts(array_filter([
+                'lat' => $params['lat'] ?? null,
+                'lng' => $params['lng'] ?? null,
+                'radius' => $params['radius'] ?? null,
+                'place_id' => null,
+                'taxon_id' => $inatIds->implode(','),
+                'per_page' => 200,
+            ], fn ($value) => $value !== null))['data'] ?? [], 'scientific_name')
+        ));
+
+        return $taxa
+            ->reject(fn (Taxa $taxon) => $present->contains($taxon->scientific_name))
+            ->sortBy('scientific_name')
+            ->map(fn (Taxa $taxon) => $this->localCard($taxon, 'site', ['site_only' => true]))
+            ->values()
+            ->all();
+    }
+
+    /** ¿La especie es del grupo del explorador? (clases de GBIF; los reptiles vienen por orden). */
+    private function inGroup(Taxa $taxon, ?string $group): bool
+    {
+        return match ($group) {
+            null, '' => true,
+            'Plantae', 'Fungi' => $taxon->kingdom === $group,
+            'Mollusca' => $taxon->phylum === 'Mollusca',
+            'Reptilia' => in_array($taxon->class, ['Reptilia', 'Squamata', 'Testudines', 'Crocodylia'], true),
+            default => $taxon->class === $group,
+        };
+    }
+
+    /** Etiqueta de sede ("UNAL de La Paz") para las especies que están en la lista de una sede. */
+    private function applySiteBadges(array $cards): array
+    {
+        $ids = array_filter(array_column($cards, 'id'));
+        if ($ids === []) {
+            return $cards;
+        }
+
+        $badges = SiteSpecies::approved()
+            ->whereIn('taxon_id', $ids)
+            ->join('sites', 'sites.id', '=', 'site_species.site_id')
+            ->where('sites.is_active', true)
+            ->get(['site_species.taxon_id', 'sites.slug', 'sites.name', 'sites.short_name'])
+            ->groupBy('taxon_id')
+            ->map(fn (Collection $rows) => $rows->unique('slug')
+                ->map(fn ($row) => ['slug' => $row->slug, 'label' => $row->short_name ?: $row->name])
+                ->values()->all());
+
+        return array_map(function (array $card) use ($badges) {
+            $card['site_badges'] = $badges->get($card['id'] ?? null, []);
+
+            return $card;
+        }, $cards);
+    }
+
     private function applyOfficialLabels(array $cards): array
     {
         // Primero las fotos subidas a mano por el equipo; luego, sin foto propia,
@@ -442,7 +537,7 @@ class ExplorerService
             }
 
             return $card;
-        }, $cards);
+        }, $this->applySiteBadges($cards));
     }
 
     /** Lo que define una zona + filtro para la caché de registros científicos (celdas de ~25 km). */

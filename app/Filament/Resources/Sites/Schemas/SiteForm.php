@@ -34,6 +34,10 @@ class SiteForm
                             ->alphaDash()
                             ->maxLength(60)
                             ->unique(ignoreRecord: true),
+                        TextInput::make('short_name')
+                            ->label('Nombre corto')
+                            ->helperText('Etiqueta de las tarjetas del explorador, p. ej. "UNAL de La Paz".')
+                            ->maxLength(40),
                         TextInput::make('institution')->label('Institución')->maxLength(255),
                         Select::make('region_code')
                             ->label('Departamento')
