@@ -60,7 +60,7 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#86efac,#fcd34d\" \"php artisan serve\" \"php artisan queue:work --queue=interactive,default,species-sync,ecology-batch --tries=3 --timeout=120\" \"php artisan pail --timeout=0\" \"php artisan reverb:start\" \"php artisan schedule:work\" --names=server,queue,logs,reverb,scheduler"
+            "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#86efac,#fcd34d,#a7f3d0\" \"php artisan serve\" \"php artisan queue:work --queue=interactive,default,species-sync,ecology-batch --tries=3 --timeout=120\" \"php artisan queue:work --queue=ecology-batch --tries=2 --timeout=120\" \"php artisan pail --timeout=0\" \"php artisan reverb:start\" \"php artisan schedule:work\" --names=server,queue,batch,logs,reverb,scheduler"
         ],
         "queue": [
             "Composer\\Config::disableProcessTimeout",

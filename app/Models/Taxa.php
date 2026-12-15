@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Biodiversity\SpeciesMerger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,58 +19,88 @@ class Taxa extends Model
      *
      * @var array<int, string>
      */
+    /**
+     * Columnas con nombres de Darwin Core / GBIF. La conservación y el origen
+     * oficiales viven en colombia_species_lists (ConservationLabelService);
+     * las listas locales de cada sede, en site_species.
+     *
+     * @var array<int, string>
+     */
     protected $fillable = [
+        // Identidad del nombre (dwc:scientificName sin autor, dwc:taxonRank…)
         'scientific_name',
+        'scientific_name_authorship',
+        'taxon_rank',
+        'taxonomic_status',
         'common_name',
+        // Clasificación superior
         'kingdom',
         'phylum',
         'class',
         'order_name',
         'family',
         'genus',
-        'species',
-        'conservation_status',
-        'conservation_status_source',
-        'conservation_status_scope',
-        'conservation_status_authority',
-        'conservation_status_url',
-        'conservation_status_synced_at',
+        'specific_epithet',
+        'infraspecific_epithet',
+        // Identificadores externos
+        'gbif_taxon_key',
+        'accepted_gbif_taxon_key',
+        'inat_taxon_id',
         // Lista Roja de la UICN (vía GBIF)
         'iucn_category',
         'iucn_taxon_id',
         'iucn_synced_at',
+        // Origen en Colombia (iNaturalist; las listas oficiales mandan)
         'is_native',
         'is_endemic',
         'is_introduced',
-        'observation_count',
-        'last_observed_at',
-        // Trazabilidad local del inventario
-        'taxon_author',
-        'inventory_author',
-        'local_records_count',
-        'attribution',
+        'inat_observations_count',
         // Sincronización con APIs externas
         'last_synced_at',
         'sync_status',
         'sync_attempts',
-        'gbif_taxon_key',
-        'inat_taxon_id',
     ];
-    
+
     /**
      * The attributes that should be cast.
      *
      * @var array<string, string>
      */
     protected $casts = [
+        'gbif_taxon_key' => 'string',
+        'accepted_gbif_taxon_key' => 'string',
+        'inat_taxon_id' => 'string',
         'is_native' => 'boolean',
         'is_endemic' => 'boolean',
         'is_introduced' => 'boolean',
-        'last_observed_at' => 'datetime',
+        'inat_observations_count' => 'integer',
         'last_synced_at' => 'datetime',
-        'conservation_status_synced_at' => 'datetime',
         'iucn_synced_at' => 'datetime',
     ];
+
+    /**
+     * La clave de GBIF es única: si al guardar ya la tiene otra especie (un
+     * sinónimo o una grafía vieja del mismo taxón), esta queda apuntando a
+     * aquella como nombre aceptado en vez de fallar.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Taxa $taxon): void {
+            if (! $taxon->isDirty('gbif_taxon_key') || blank($taxon->gbif_taxon_key)) {
+                return;
+            }
+
+            $taken = static::query()
+                ->where('gbif_taxon_key', $taxon->gbif_taxon_key)
+                ->when($taxon->exists, fn (Builder $query) => $query->whereKeyNot($taxon->getKey()))
+                ->exists();
+
+            if ($taken) {
+                $taxon->accepted_gbif_taxon_key = $taxon->gbif_taxon_key;
+                $taxon->gbif_taxon_key = $taxon->getOriginal('gbif_taxon_key');
+            }
+        });
+    }
 
     // Relaciones
     
@@ -88,14 +119,41 @@ class Taxa extends Model
         return $this->hasOne(SpeciesEcologyText::class, 'taxon_id');
     }
 
-    public function identifications(): HasMany
+    public function regions(): HasMany
     {
-        return $this->hasMany(Identification::class, 'taxon_id');
+        return $this->hasMany(RegionSpecies::class, 'taxon_id');
+    }
+
+    /** Registros de la especie en las listas de sitios (sedes, reservas). */
+    public function siteRecords(): HasMany
+    {
+        return $this->hasMany(SiteSpecies::class, 'taxon_id');
+    }
+
+    /**
+     * Primero las especies de los departamentos prioritarios
+     * (config regions.priority); el resto conserva el orden que siga.
+     */
+    public function scopePriorityRegionsFirst(Builder $query): Builder
+    {
+        $codes = config('regions.priority', []);
+        if ($codes === []) {
+            return $query;
+        }
+
+        return $query->orderByDesc(
+            RegionSpecies::query()
+                ->selectRaw('1')
+                ->whereColumn('region_species.taxon_id', 'taxa.id')
+                ->whereIn('region_code', $codes)
+                ->limit(1)
+        );
     }
 
     /**
      * El nombre científico se guarda siempre sin autor ("Quiscalus lugubris",
-     * no "Quiscalus lugubris Swainson, 1838"); el autor va a `taxon_author`.
+     * no "Quiscalus lugubris Swainson, 1838"); el autor va a `scientific_name_authorship`
+     * y los epítetos se derivan del propio nombre.
      * Así las búsquedas de fotos y nombres en iNaturalist encuentran la especie.
      */
     public function setScientificNameAttribute(?string $value): void
@@ -106,12 +164,19 @@ class Taxa extends Model
             return;
         }
 
-        $this->attributes['scientific_name'] = SpeciesMerger::stripAuthorship($value);
+        $name = SpeciesMerger::stripAuthorship($value);
+        $this->attributes['scientific_name'] = $name;
 
         $author = SpeciesMerger::authorship($value);
-        if ($author && empty($this->attributes['taxon_author'])) {
-            $this->attributes['taxon_author'] = mb_substr($author, 0, 255);
+        if ($author && empty($this->attributes['scientific_name_authorship'])) {
+            $this->attributes['scientific_name_authorship'] = mb_substr($author, 0, 255);
         }
+
+        $words = preg_split('/\s+/', trim($name)) ?: [];
+        $isEpithet = fn (?string $word): bool => $word !== null && preg_match('/^[a-z][a-z-]+$/u', $word) === 1
+            && ! in_array($word, ['cf', 'aff', 'sp', 'spp'], true);
+        $this->attributes['specific_epithet'] = $isEpithet($words[1] ?? null) ? $words[1] : null;
+        $this->attributes['infraspecific_epithet'] = $this->attributes['specific_epithet'] && $isEpithet($words[2] ?? null) ? $words[2] : null;
     }
 
     /**
@@ -162,11 +227,14 @@ class Taxa extends Model
         }
     }
 
-    // Asegurar que los campos locales de trazabilidad siempre estén presentes
-    $enriched['taxon_author']        = $enriched['taxon_author'] ?? null;
-    $enriched['inventory_author']    = $enriched['inventory_author'] ?? null;
-    $enriched['local_records_count'] = $enriched['local_records_count'] ?? 0;
-    $enriched['attribution']         = $enriched['attribution'] ?? null;
+    // La foto subida a mano por el equipo manda sobre cualquier fuente externa.
+    $manualPhoto = $this->apiReferences->firstWhere('api_source', 'manual')?->data['default_photo'] ?? null;
+    if ($manualPhoto) {
+        $enriched['default_photo'] = $manualPhoto;
+        $enriched['gallery'] = array_values(array_merge([$manualPhoto], $enriched['gallery'] ?? []));
+    }
+
+    $enriched['scientific_name_authorship'] = $enriched['scientific_name_authorship'] ?? null;
     $enriched['inaturalist_id']      = $ref && is_numeric($ref->external_id) ? (int)$ref->external_id : ($ref->external_id ?? null);
     $enriched['ecology_profile']     = $eolRef?->data;
 

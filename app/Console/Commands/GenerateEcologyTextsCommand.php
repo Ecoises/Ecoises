@@ -31,7 +31,8 @@ class GenerateEcologyTextsCommand extends Command
 
         $ids = Taxa::query()
             ->whereDoesntHave('ecologyText')
-            ->orderByDesc('observation_count')
+            ->priorityRegionsFirst()
+            ->orderByDesc('inat_observations_count')
             ->limit((int) $this->option('limit'))
             ->pluck('id');
 

@@ -145,7 +145,7 @@ class EcologyTextService
     public function groupFacts(string $rank, string $name): array
     {
         $column = $rank === 'genus' ? 'genus' : 'family';
-        $members = Taxa::where($column, $name)->orderByDesc('observation_count')
+        $members = Taxa::where($column, $name)->orderByDesc('inat_observations_count')
             ->get(['scientific_name', 'common_name', 'kingdom', 'class', 'order_name', 'family']);
         if ($members->isEmpty()) {
             return ['lines' => [], 'sources' => []];
@@ -264,7 +264,7 @@ class EcologyTextService
             $taxon->is_endemic ? 'endémica de Colombia' : null,
             ! $taxon->is_endemic && $taxon->is_native ? 'nativa de Colombia' : null,
             $taxon->is_introduced ? 'introducida en Colombia' : null,
-            $taxon->conservation_status ? 'categoría UICN: '.(self::IUCN[$taxon->conservation_status] ?? $taxon->conservation_status) : null,
+            $taxon->iucn_category ? 'categoría UICN: '.(self::IUCN[$taxon->iucn_category] ?? $taxon->iucn_category) : null,
         ])->filter()->implode(', ');
         if ($status) {
             $lines[] = "Estatus: {$status}.";

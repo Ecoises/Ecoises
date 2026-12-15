@@ -95,6 +95,21 @@ class GroupPhotoService
             : Cache::put($this->key($rank, $name), [], now()->addWeek());
     }
 
+    /**
+     * Rango ('genus' o 'family') cuya foto se muestra en lugar de la propia,
+     * según lo que ya está en caché. Null si ninguno tiene foto todavía.
+     */
+    public function fallbackRank(?string $genus, ?string $family): ?string
+    {
+        foreach (array_filter(['genus' => $genus, 'family' => $family]) as $rank => $name) {
+            if (! empty(Cache::get($this->key($rank, $name)))) {
+                return $rank;
+            }
+        }
+
+        return null;
+    }
+
     private function key(string $rank, string $name): string
     {
         return "group_photo:v1:{$rank}:".mb_strtolower($name);

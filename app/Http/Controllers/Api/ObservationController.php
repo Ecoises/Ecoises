@@ -7,6 +7,7 @@ use App\Models\Challenge;
 use App\Models\Observation;
 use App\Models\ObservationPhoto;
 use App\Services\Gamification\ChallengeService;
+use App\Services\PilotService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -71,7 +72,7 @@ class ObservationController extends Controller
     {
         $observation = Observation::with([
             'user:id,full_name,avatar',
-            'taxon:id,scientific_name,common_name,conservation_status',
+            'taxon:id,scientific_name,common_name,iucn_category',
             'challenge:id,title,reward_points,target_value',
             'photos',
             'comments.user:id,full_name,avatar',
@@ -130,6 +131,18 @@ class ObservationController extends Controller
                 'success' => false,
                 'message' => 'Datos inválidos en la observación.',
                 'errors' => $e->errors(),
+            ], 422);
+        }
+
+        // Piloto en modo estricto: solo avistamientos dentro del radio de la sede.
+        $pilot = app(PilotService::class);
+        $latitude = isset($validated['latitude']) ? (float) $validated['latitude'] : null;
+        $longitude = isset($validated['longitude']) ? (float) $validated['longitude'] : null;
+        if ($pilot->outsideZone($latitude, $longitude)) {
+            return response()->json([
+                'success' => false,
+                'message' => "Durante el piloto solo se registran avistamientos a menos de {$pilot->site()->radius_km} km de {$pilot->site()->name}.",
+                'errors' => ['latitude' => ['Fuera de la zona del piloto.']],
             ], 422);
         }
 

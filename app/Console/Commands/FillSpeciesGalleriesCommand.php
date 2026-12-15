@@ -33,7 +33,8 @@ class FillSpeciesGalleriesCommand extends Command
 
         Taxa::with('apiReferences')
             ->whereHas('apiReferences', fn ($reference) => $reference->where('api_source', 'inaturalist'))
-            ->orderByDesc('observation_count')
+            ->priorityRegionsFirst()
+            ->orderByDesc('inat_observations_count')
             ->orderBy('id')
             ->lazy(200)
             ->filter(fn (Taxa $taxon) => $catalog->needsGallery($taxon))

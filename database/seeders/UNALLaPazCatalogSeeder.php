@@ -3,9 +3,14 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use App\Models\Site;
+use App\Models\SiteSpecies;
 use App\Models\Taxa;
-use Illuminate\Support\Facades\DB;
 
+/**
+ * Lista de mamíferos del campus UNAL La Paz (Acevedo-Quintero y Zamora-Ábrego, 2022)
+ * como primera lista de la sede. No borra ni reemplaza especies del catálogo.
+ */
 class UNALLaPazCatalogSeeder extends Seeder
 {
     /**
@@ -308,7 +313,7 @@ class UNALLaPazCatalogSeeder extends Seeder
             'local_records_count'=> 2,
         ],
         [
-            'scientific_name'    => 'Zygodontomys sp.',
+            'scientific_name'    => 'Zygodontomys',
             'common_name'        => 'Ratón',
             'kingdom'            => 'Animalia',
             'phylum'             => 'Chordata',
@@ -359,7 +364,7 @@ class UNALLaPazCatalogSeeder extends Seeder
             'local_records_count'=> 12,
         ],
         [
-            'scientific_name'    => 'Sylvilagus sp.',
+            'scientific_name'    => 'Sylvilagus',
             'common_name'        => 'Conejo',
             'kingdom'            => 'Animalia',
             'phylum'             => 'Chordata',
@@ -377,22 +382,55 @@ class UNALLaPazCatalogSeeder extends Seeder
         ],
     ];
 
+    /**
+     * Crea la sede UNAL La Paz y su lista de mamíferos sin tocar el resto del
+     * catálogo: las especies que ya existen se reutilizan y se puede correr
+     * varias veces sin duplicar nada.
+     */
     public function run(): void
     {
-        // Eliminar registros previos y reiniciar el autoincremento
-        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('taxon_api_references')->truncate();
-        DB::table('taxa')->truncate();
-        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
-
-        $this->command->info('Tabla taxa vaciada. Insertando catálogo de mamíferos UNAL La Paz...');
+        $site = Site::firstOrCreate(['slug' => 'unal-la-paz'], [
+            'name' => 'Universidad Nacional de Colombia, sede La Paz',
+            'short_name' => 'UNAL de La Paz',
+            'institution' => 'Universidad Nacional de Colombia',
+            'region_code' => 'COL.12_2',
+            'latitude' => 10.3897722,
+            'longitude' => -73.1985111,
+            'radius_km' => 5,
+            'area_ha' => 50.77,
+            // Predio trazado en Google Earth (KML "SEDE LA PAZ"), orden GeoJSON [lng, lat].
+            'boundary' => ['type' => 'Polygon', 'coordinates' => [[
+                [-73.1978941, 10.3856447], [-73.1979905, 10.387582], [-73.1969723, 10.3888819],
+                [-73.1966082, 10.3913938], [-73.1963494, 10.3915077], [-73.1932126, 10.3911263],
+                [-73.1928268, 10.3930616], [-73.1955071, 10.3943319], [-73.19937, 10.393408],
+                [-73.2006168, 10.3935906], [-73.2009681, 10.3903761], [-73.2019375, 10.3854982],
+                [-73.1978941, 10.3856447],
+            ]]],
+        ]);
 
         foreach ($this->species as $data) {
-            Taxa::create(array_merge($data, [
-                'attribution' => $this->attribution,
-            ]));
+            $taxon = Taxa::firstOrCreate(
+                ['scientific_name' => $data['scientific_name']],
+                [
+                    'common_name' => $data['common_name'],
+                    'scientific_name_authorship' => $data['taxon_author'],
+                    ...array_intersect_key($data, array_flip(['kingdom', 'phylum', 'class', 'order_name', 'family', 'genus'])),
+                ]
+            );
+
+            SiteSpecies::updateOrCreate(
+                ['site_id' => $site->id, 'verbatim_scientific_name' => $taxon->scientific_name, 'research_group' => 'Mastozoología'],
+                [
+                    'taxon_id' => $taxon->id,
+                    'vernacular_name' => $data['common_name'],
+                    'recorded_by' => $data['inventory_author'],
+                    'individual_count' => $data['local_records_count'],
+                    'reference' => $this->attribution,
+                    'review_status' => SiteSpecies::REVIEW_APPROVED,
+                ]
+            );
         }
 
-        $this->command->info('✅ ' . count($this->species) . ' especies insertadas correctamente.');
+        $this->command?->info('✅ Sede UNAL La Paz con '.count($this->species).' mamíferos en su lista.');
     }
 }

@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\LessonController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ObservationController;
 use App\Http\Controllers\Api\TaxonController;
+use App\Http\Controllers\Api\SiteController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\GoogleController;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,10 @@ Route::middleware('throttle:login')->group(function () {
     Route::post('forgot-password', [AuthController::class, 'forgotPassword']);
     Route::post('reset-password', [AuthController::class, 'resetPassword']);
 });
+
+// ── Configuración de la app (modo piloto) y sedes ──────────────────────────
+Route::get('/app-config', [SiteController::class, 'config']);
+Route::get('/sites/{slug}/species', [SiteController::class, 'species']);
 
 // ── Biodiversidad ───────────────────────────────────────────────────────────
 // Explorador: lista con foto (iNaturalist) y registros científicos (GBIF)

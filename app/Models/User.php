@@ -73,11 +73,6 @@ class User extends Authenticatable implements FilamentUser, HasName
         return $this->hasMany(Observation::class);
     }
 
-    public function identifications(): HasMany
-    {
-        return $this->hasMany(Identification::class);
-    }
-
     public function achievements(): HasMany
     {
         return $this->hasMany(UserAchievement::class);

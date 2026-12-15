@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Biodiversity\ExplorerService;
+use App\Services\PilotService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -50,6 +51,15 @@ class ExplorerController extends Controller
             'page' => 'sometimes|integer|min:1',
             'per_page' => 'sometimes|integer|min:6|max:50',
         ]);
+
+        // Piloto en modo estricto: el explorador queda fijo en el radio de la sede.
+        $pilot = app(PilotService::class);
+        if ($pilot->enforced()) {
+            $site = $pilot->site();
+            $validated['lat'] = $site->latitude;
+            $validated['lng'] = $site->longitude;
+            $validated['radius'] = max(1, (int) ceil($site->radius_km));
+        }
 
         return [
             'lat' => $validated['lat'] ?? null,

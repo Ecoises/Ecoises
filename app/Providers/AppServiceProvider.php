@@ -16,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Una lectura de la sede del piloto por petición.
+        $this->app->scoped(\App\Services\PilotService::class);
     }
 
     /**

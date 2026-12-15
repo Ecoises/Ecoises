@@ -22,10 +22,10 @@ class CleanScientificNamesCommand extends Command
     protected $description = 'Quita el autor de los nombres científicos y une las especies repetidas';
 
     /** Columnas que se copian a la especie limpia si allá están vacías. */
-    private const FILL = ['common_name', 'gbif_taxon_key', 'inat_taxon_id', 'kingdom', 'phylum', 'class', 'order_name', 'family', 'genus', 'species', 'taxon_author', 'iucn_category', 'iucn_taxon_id'];
+    private const FILL = ['common_name', 'gbif_taxon_key', 'inat_taxon_id', 'kingdom', 'phylum', 'class', 'order_name', 'family', 'genus', 'specific_epithet', 'infraspecific_epithet', 'scientific_name_authorship', 'iucn_category', 'iucn_taxon_id'];
 
     /** Tablas que apuntan a `taxa` con una columna taxon_id sin restricción de unicidad. */
-    private const MOVE = ['observations', 'identifications', 'challenges'];
+    private const MOVE = ['observations', 'challenges', 'site_species', 'region_species'];
 
     public function handle(): int
     {
@@ -79,7 +79,7 @@ class CleanScientificNamesCommand extends Command
     {
         DB::transaction(function () use ($duplicate, $twin, $rawName) {
             $values = $duplicate->getAttributes();
-            $values['taxon_author'] = $values['taxon_author'] ?: SpeciesMerger::authorship($rawName);
+            $values['scientific_name_authorship'] = ($values['scientific_name_authorship'] ?? null) ?: SpeciesMerger::authorship($rawName);
 
             // La clave de GBIF es única por especie: se libera antes de pasarla.
             $gbifKey = $duplicate->gbif_taxon_key;

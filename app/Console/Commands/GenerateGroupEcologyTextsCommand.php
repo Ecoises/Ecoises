@@ -44,6 +44,12 @@ class GenerateGroupEcologyTextsCommand extends Command
                 ->whereNotIn('id', SpeciesEcologyText::query()->select('taxon_id'))
                 ->whereNotIn($rank, GroupEcologyText::query()->where('rank', $rank)->select('name'))
                 ->groupBy($rank)
+                // Primero los grupos con más especies de los departamentos prioritarios.
+                ->when(config('regions.priority', []) !== [], fn ($query) => $query->orderByRaw(
+                    'SUM(CASE WHEN EXISTS (SELECT 1 FROM region_species WHERE region_species.taxon_id = taxa.id AND region_species.region_code IN ('
+                        .implode(',', array_fill(0, count(config('regions.priority')), '?')).')) THEN 1 ELSE 0 END) DESC',
+                    config('regions.priority'),
+                ))
                 ->orderByRaw('COUNT(*) DESC')
                 ->limit($limit - $queued->count())
                 ->pluck($rank)

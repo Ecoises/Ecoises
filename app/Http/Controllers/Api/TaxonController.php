@@ -8,6 +8,7 @@ use App\Jobs\FetchSpeciesGalleryJob;
 use App\Jobs\GenerateEcologyTextJob;
 use App\Jobs\GenerateGroupEcologyTextJob;
 use App\Jobs\SyncSpeciesInteractionsJob;
+use App\Models\SiteSpecies;
 use App\Models\Taxa;
 use App\Services\Biodiversity\ConservationLabelService;
 use App\Services\Biodiversity\EcologicalImportanceService;
@@ -86,6 +87,17 @@ class TaxonController extends Controller
         $data['gbif_taxon_key'] = $taxon->gbif_taxon_key ? (string) $taxon->gbif_taxon_key : null;
         $data['taxonomy_source'] = $taxon->gbif_taxon_key ? 'GBIF Backbone Taxonomy' : 'iNaturalist';
         $data['gallery_pending'] = $galleryPending;
+        // Listas de sedes donde se ha registrado (inventarios publicados, semilleros).
+        $data['site_records'] = $taxon->siteRecords()->approved()->with('site:id,slug,name')->get()
+            ->map(fn (SiteSpecies $record) => [
+                'site' => $record->site?->only(['slug', 'name']),
+                'research_group' => $record->research_group,
+                'recorded_by' => $record->recorded_by,
+                'event_date' => $record->event_date,
+                'individual_count' => $record->individual_count,
+                'basis_of_record' => $record->basis_of_record,
+                'reference' => $record->reference,
+            ])->values();
 
         return response()->json([
             'success' => true,

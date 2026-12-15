@@ -552,6 +552,20 @@ class GbifService extends BaseApiService
         ]);
     }
 
+    /**
+     * Especies registradas en un departamento, por su código GADM de nivel 1
+     * (por ejemplo COL.12_2 para Cesar).
+     */
+    public function searchSpeciesByDepartment(string $gadmGid, array $filters = []): array
+    {
+        return $this->searchSpeciesCatalog([
+            'gadmGid' => $gadmGid,
+        ], $filters + ['catalog_limit' => self::MAX_FACET_LIMIT], [
+            'scope' => 'department',
+            'gadm_gid' => $gadmGid,
+        ]);
+    }
+
     private function searchSpeciesCatalog(array $scopeParams, array $filters, array $context): array
     {
         $facetLimit = min(

@@ -63,6 +63,46 @@ class SpeciesMerger
     }
 
     /**
+     * El resultado de iNaturalist que corresponde al nombre buscado.
+     *
+     * iNaturalist busca por texto, también en nombres comunes, y su primer
+     * resultado puede ser otro taxón ("Molossus molossus" → una culebra, "Ara"
+     * → Ficus). Vale el mismo nombre científico o, para un sinónimo con otro
+     * género, el que iNaturalist encontró por ese nombre y conserva el epíteto
+     * (Bubulcus ibis → Ardea ibis, Philydor rufum → Dendroma rufa).
+     */
+    public static function pickInatMatch(array $results, string $name): ?array
+    {
+        $name = mb_strtolower(trim(self::stripAuthorship($name)));
+        if ($name === '') {
+            return null;
+        }
+
+        foreach ($results as $result) {
+            if (mb_strtolower(trim((string) ($result['scientific_name'] ?? $result['name'] ?? ''))) === $name) {
+                return $result;
+            }
+        }
+
+        $words = explode(' ', $name);
+        if (count($words) < 2) {
+            return null;
+        }
+        $epithet = mb_substr(end($words), 0, 3);
+
+        foreach ($results as $result) {
+            $candidate = explode(' ', mb_strtolower(trim((string) ($result['scientific_name'] ?? ''))));
+            if (mb_strtolower(trim((string) ($result['matched_term'] ?? ''))) === $name
+                && count($candidate) >= 2
+                && str_starts_with(end($candidate), $epithet)) {
+                return $result;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Mergea datos de GBIF e iNaturalist en un registro canónico único.
      * 
      * Resuelve sinonimias, elige la mejor foto, combina metadatos.
@@ -82,7 +122,12 @@ class SpeciesMerger
             
             // Si es un array, tomar el primer elemento
             $gbifData = is_array($gbifRaw) ? $gbifRaw[0] ?? null : $gbifRaw;
-            $inatData = is_array($inatRaw) ? $inatRaw[0] ?? null : $inatRaw;
+            // iNaturalist busca por texto y su primer resultado puede ser otra
+            // especie (con "Molossus molossus" devolvía una culebra): solo vale
+            // el que tiene ese nombre o lo tiene como sinónimo.
+            $inatData = is_array($inatRaw) && array_is_list($inatRaw)
+                ? self::pickInatMatch($inatRaw, $originalName ?: ($gbifData['canonicalName'] ?? ''))
+                : $inatRaw;
 
             if (!$gbifData && !$inatData) {
                 return [
@@ -233,7 +278,11 @@ class SpeciesMerger
                 'isIntroduced' => $isIntroduced,
                 'defaultPhoto' => $defaultPhoto,
                 'rank' => $gbifData['rank'] ?? null,
-                'gbifTaxonKey' => $gbifData['taxonKey'] ?? $gbifData['key'] ?? null,
+                // species/match devuelve usageKey; solo vale si GBIF reconoció el nombre.
+                'gbifTaxonKey' => $gbifData['taxonKey'] ?? $gbifData['key']
+                    ?? (in_array($gbifData['matchType'] ?? null, ['EXACT', 'FUZZY'], true) ? ($gbifData['usageKey'] ?? null) : null),
+                'taxonomicStatus' => isset($gbifData['status']) ? strtolower($gbifData['status']) : null,
+                'acceptedGbifTaxonKey' => ($gbifData['status'] ?? null) === 'SYNONYM' ? ($gbifData['acceptedUsageKey'] ?? null) : null,
                 'inatTaxonId' => $inatData['id'] ?? null,
                 'gbifConfidence' => ($gbifData['matchType'] ?? null) === 'EXACT' ? 1.0 : 0.8,
                 'inatConfidence' => 1.0,
